@@ -20,6 +20,13 @@ def clean(tables: dict) -> tuple[dict, pd.DataFrame]:
             log.append({"rule": f"{col} out of [{lo}, {hi}] -> NaN", "n_rows": int(bad.sum())})
             t["visits"].loc[bad, col] = float("nan")
 
+    # 1b. Impossible age at onset (e.g. disease duration longer than age) -> missing
+    if "onset_age" in t["patients"]:
+        bad = t["patients"].onset_age < 0
+        if bad.any():
+            log.append({"rule": "onset_age < 0 (duration > age) -> NaN", "n_rows": int(bad.sum())})
+            t["patients"].loc[bad, "onset_age"] = float("nan")
+
     # 2. Duplicate visits -> keep the first
     dup = t["visits"].duplicated(["patient_id", "visit_date"], keep="first")
     if dup.any():

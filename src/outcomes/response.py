@@ -30,11 +30,13 @@ def _baseline_visit(v_pat, t0, lookback_days):
     return m.iloc[-1] if len(m) else None
 
 
-def _followup_visit(v_pat, target, tol_days):
+def _followup_visit(v_pat, target, tol_days, tie_break="earlier"):
     m = v_pat[(v_pat.visit_date - target).abs() <= pd.Timedelta(days=tol_days)]
     if not len(m):
         return None
-    return m.loc[(m.visit_date - target).abs().idxmin()]
+    dist = (m.visit_date - target).abs()
+    best = m[dist == dist.min()].sort_values("visit_date")
+    return best.iloc[0] if tie_break == "earlier" else best.iloc[-1]
 
 
 def compute_response(tables: dict, cohort: pd.DataFrame, source: str | None = None) -> pd.DataFrame:
@@ -69,7 +71,8 @@ def compute_response(tables: dict, cohort: pd.DataFrame, source: str | None = No
         else:
             # only visits while still on this treatment
             on_tx = v if pd.isna(ep.end_date) else v[v.visit_date <= ep.end_date]
-            fu = _followup_visit(on_tx[on_tx.visit_date > ep.t0], target, tol_days)
+            fu = _followup_visit(on_tx[on_tx.visit_date > ep.t0], target, tol_days,
+                                     P.get("window_tie_break", "earlier"))
             if fu is None or pd.isna(fu.pasi):
                 row["status"] = "no_followup_in_window"
             else:

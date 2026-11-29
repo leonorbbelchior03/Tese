@@ -5,25 +5,46 @@ fictitious:
   path: data/synthetic/fictitious
 
 kruczek_il17:
-  path: data/raw/external/kruczek_il17/FILE_NAME.xlsx   # TODO
-  sheet: 0                                              # TODO
-  columns:                                              # TODO: replace with the real column names
-    patient_id: "ID"
-    sex: "Sex"
-    age: "Age"
-    bmi: "BMI"
-    disease_duration_years: "Disease duration"
-    psa: "PsA"
-    drug: "Drug"
-    pasi_w0: "PASI 0"
-    pasi_w4: "PASI 4"
-    pasi_w12: "PASI 12"
-    bsa_w0: "BSA 0"
-    bsa_w4: "BSA 4"
-    bsa_w12: "BSA 12"
-    dlqi_w0: "DLQI 0"
-    dlqi_w4: "DLQI 4"
-    dlqi_w12: "DLQI 12"
-  # how the dataset codes the values -> our codes
-  sex_map: {"M": "M", "F": "F"}
-  drug_map: {"bimekizumab": "bimekizumab", "ixekizumab": "ixekizumab", "secukinumab": "secukinumab"}
+  # Kruczek et al., Mendeley Data, doi:10.17632/t8mnz5cyzy.1 (CC BY 4.0)
+  # One Excel file per drug, one row per patient, 2 header rows (Polish).
+  folder: data/raw/external/kruczek_il17
+  header_rows: 2
+  # Excel column positions (0 = column A), identical in the 3 files
+  columns:
+    initials: 0          # Pacjent (inicjały)
+    sex: 1               # Płeć 0-M 1-K
+    age: 2               # Wiek
+    weight_kg: 3         # Masa w kg
+    height_m: 4          # Wzrost w m
+    bmi: 5               # BMI
+    start_date: 6        # Data rozpoczęcia programu
+    psa: 7               # ŁZS 0-nie 1-tak (psoriatic arthritis)
+    disease_duration: 8  # Wywiad chorobowy (lata)
+    previous_treatment: 9   # Wcześniejsze leczenie (free text, bimekizumab file only)
+    prior_biologic: 10   # Lek biologiczny wcześniej? 0-nie 1-tak
+  sex_map: {0: "M", 1: "F"}
+  # For each file: first column of each visit block (PASI, BSA, DLQI, adverse events) -> week.
+  # Weeks taken from the dose labels in the header row.
+  files:
+    bimekizumab:
+      file: Bimekizumab - supplementary material.xlsx
+      visits: {12: 0, 16: 4, 20: 8, 24: 12, 28: 16, 32: 24, 36: 34, 40: 42}
+    ixekizumab:
+      file: Ixekizumab - supplementary material.xlsx
+      visits: {12: 0, 16: 2, 20: 4, 24: 6, 28: 8, 32: 10, 36: 12, 40: 16, 45: 20, 49: 24, 53: 28,
+               57: 32, 61: 36, 65: 40, 69: 44, 73: 48, 77: 52, 81: 56}
+    secukinumab:
+      file: Secukinumab - supplementary material.xlsx
+      visits: {13: 0, 17: 1, 21: 2, 25: 3, 29: 4, 33: 8, 37: 12, 41: 16, 46: 20, 50: 24, 54: 28,
+               58: 32, 62: 36, 66: 40, 70: 44, 74: 48, 78: 52}
+  # Rows to exclude after checking (e.g. confirmed duplicate entries), as "<drug>_<excel row number>"
+  exclude_rows: []
+  # Rows that are (or may be) the SAME PERSON. They are kept as separate treatment episodes
+  # but always put in the same cross-validation group (prevents leakage).
+  # Found with possible_duplicates() - to confirm / discuss:
+  same_person:
+    - [secukinumab_3, secukinumab_4]     # same patient re-treated 2 years later ("nawrót po seku" = relapse after secukinumab)
+    - [ixekizumab_20, ixekizumab_21]     # same patient re-treated ("nawrót w przerwie" = relapse during break)
+    - [bimekizumab_21, bimekizumab_40]   # identical baseline values: probably a duplicate entry
+    - [bimekizumab_27, bimekizumab_39]   # same demographics, start dates 3 weeks apart
+    - [bimekizumab_25, bimekizumab_34]   # same demographics and start date, different baseline PASI

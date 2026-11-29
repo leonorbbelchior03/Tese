@@ -31,6 +31,7 @@ levels:
   anti_il12_23: 4
   anti_il17: 4
   anti_il23: 4
+  biologic_unspecified: 4       # prior biologic known only from history
 
 # ---------- Model 1: therapeutic escalation ----------
 model1:
@@ -44,6 +45,7 @@ model2:
   min_level: 3                     # population: starts of systemic / targeted therapy
   baseline_lookback_days: 28
   window_tolerance_weeks: 4        # follow-up visit accepted at window +/- tolerance
+  window_tie_break: earlier        # two visits equally close to the window: 'earlier' or 'later'
   window_source: primary           # 'primary' (SmPC) or 'sensitivity' (NICE)
   primary_endpoint: pasi90
   dlqi_mcid: 4                     # sensitivity analysis: 5

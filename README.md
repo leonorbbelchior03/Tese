@@ -70,5 +70,5 @@ Adding a new source = writing a new loader in `src/data/loaders/` that returns t
 | Source | Status | Use |
 |---|---|---|
 | Clinical data (Dr. Paulo Ferreira) | pending | main dataset (Models 1 and 2) |
-| Kruczek et al., IL-17 real-world data, Mendeley Data, doi:10.17632/t8mnz5cyzy.1 (CC BY 4.0) | public | pilot / external validation of Model 2 (anti-IL-17 only, weeks 0, 4, 12) |
+| Kruczek et al., IL-17 real-world data, Mendeley Data, doi:10.17632/t8mnz5cyzy.1 (CC BY 4.0) | public, loader working | pilot for Model 2 (98 patients; bimekizumab, ixekizumab, secukinumab; visits up to week 42–56). Put the 3 Excel files in `data/raw/external/kruczek_il17/` |
 | Fictitious data (`src/synthetic/fictitious.py`) | generated | code testing only, results must not be interpreted |
