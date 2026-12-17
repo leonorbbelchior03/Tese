@@ -4,7 +4,11 @@ end to end while real data are not available.
 
 - It is not the evidence-informed synthetic dataset (plan B); numbers are rough.
 - Includes topical patients who escalate (to test Model 1, absent from the
-  public dataset) and systemic/biologic starts (to test Model 2).
+  public dataset) and initiations of systemic therapy (to test Model 2).
+- Also includes cases that test the population rules of Model 1:
+  topical patients with a PREVIOUS systemic treatment (eligible, not systemic-naive),
+  topical patients who start phototherapy (escalation only in the sensitivity analysis),
+  and topical add-ons DURING an ongoing systemic treatment (not eligible for Model 1).
 - Contains a few DELIBERATE errors so that the QC has something to find.
 Results obtained on these data must never be interpreted.
 """
@@ -30,7 +34,7 @@ FOLLOW_UP_WEEKS = [4, 12, 16, 24, 28, 40, 52]
 def make_fictitious(n_patients: int = 120, seed: int | None = None, inject_errors: bool = True) -> dict:
     P = params()
     rng = np.random.default_rng(P["seed"] if seed is None else seed)
-    levels = P["levels"]
+    cats = P["categories"]
     patients, visits, treatments, comorb = [], [], [], []
 
     def add_visit(pid, date, pasi, difficult):
@@ -66,11 +70,11 @@ def make_fictitious(n_patients: int = 120, seed: int | None = None, inject_error
         if pd.isna(end) and rng.random() < 0.08:
             end, reason = start + pd.Timedelta(days=int(rng.integers(30, 200))), "adverse_event"
         treatments.append({"patient_id": pid, "episode_id": ep, "drug": drug, "drug_class": cls,
-                           "level": levels[cls], "start_date": start, "end_date": end, "stop_reason": reason})
+                           "category": cats[cls], "start_date": start, "end_date": end, "stop_reason": reason})
         if reason == "inefficacy":
             new_pasi0 = visits[-1]["pasi"]
             run_systemic(pid, ep + 1, end, new_pasi0, difficult,
-                         prior_bio or levels[cls] == 4, bmi, psa, allow_switch=False,
+                         prior_bio or cats[cls] == "biologic", bmi, psa, allow_switch=False,
                          baseline_visit=False)
 
     for i in range(n_patients):
@@ -104,26 +108,45 @@ def make_fictitious(n_patients: int = 120, seed: int | None = None, inject_error
                 add_visit(pid, t0 + pd.Timedelta(days=d), pasi, difficult)
                 d += int(rng.integers(80, 130))
                 pasi = pasi + rng.normal(0.8 if escalates else -0.3, 1.5)
+            ep0 = 1
+            if rng.random() < 0.15:    # previous systemic treatment (e.g. at another hospital), stopped
+                ms = t0 - pd.Timedelta(days=int(rng.integers(400, 1100)))
+                treatments.append({"patient_id": pid, "episode_id": 1, "drug": "methotrexate",
+                                   "drug_class": "conventional_systemic", "category": "conventional_systemic",
+                                   "start_date": ms, "end_date": ms + pd.Timedelta(days=int(rng.integers(120, 300))),
+                                   "stop_reason": "adverse_event"})
+                ep0 = 2
             if escalates and t_esc <= fu_end:
                 esc_date = t0 + pd.Timedelta(days=t_esc)
-                treatments.append({"patient_id": pid, "episode_id": 1, "drug": "topical_corticosteroid",
-                                   "drug_class": "topical", "level": 1, "start_date": t0,
+                treatments.append({"patient_id": pid, "episode_id": ep0, "drug": "topical_corticosteroid",
+                                   "drug_class": "topical", "category": "topical", "start_date": t0,
                                    "end_date": esc_date, "stop_reason": "inefficacy"})
-                run_systemic(pid, 2, esc_date, max(pasi + 4, 10), difficult, False, bmi, psa)
+                run_systemic(pid, ep0 + 1, esc_date, max(pasi + 4, 10), difficult, False, bmi, psa)
             else:
-                treatments.append({"patient_id": pid, "episode_id": 1, "drug": "topical_corticosteroid",
-                                   "drug_class": "topical", "level": 1, "start_date": t0,
+                treatments.append({"patient_id": pid, "episode_id": ep0, "drug": "topical_corticosteroid",
+                                   "drug_class": "topical", "category": "topical", "start_date": t0,
                                    "end_date": pd.NaT, "stop_reason": None})
+                if rng.random() < 0.25:    # phototherapy (counts as escalation only in the sensitivity analysis)
+                    ps = t0 + pd.Timedelta(days=int(rng.integers(60, max(61, fu_end - 30))))
+                    treatments.append({"patient_id": pid, "episode_id": ep0 + 1, "drug": "nb_uvb",
+                                       "drug_class": "phototherapy", "category": "phototherapy",
+                                       "start_date": ps, "end_date": ps + pd.Timedelta(days=84),
+                                       "stop_reason": None})
         else:
             # ---- Starts directly on systemic/biologic (Model 2 population) ----
             prior_bio = bool(rng.random() < 0.3)
             if prior_bio:
                 prev_start = t0 - pd.Timedelta(days=int(rng.integers(300, 900)))
                 treatments.append({"patient_id": pid, "episode_id": 1, "drug": "adalimumab",
-                                   "drug_class": "anti_tnf", "level": 4, "start_date": prev_start,
+                                   "drug_class": "anti_tnf", "category": "biologic", "start_date": prev_start,
                                    "end_date": t0 - pd.Timedelta(days=30), "stop_reason": "inefficacy"})
             run_systemic(pid, 2 if prior_bio else 1, t0, float(rng.uniform(10, 30)),
                          difficult, prior_bio, bmi, psa)
+            if rng.random() < 0.2:    # topical add-on during the systemic treatment: NOT eligible for Model 1
+                treatments.append({"patient_id": pid, "episode_id": 9, "drug": "calcipotriol_betamethasone",
+                                   "drug_class": "topical", "category": "topical",
+                                   "start_date": t0 + pd.Timedelta(days=int(rng.integers(14, 60))),
+                                   "end_date": pd.NaT, "stop_reason": None})
 
     tables = {
         "patients": pd.DataFrame(patients),

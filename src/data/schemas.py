@@ -12,7 +12,8 @@ except ImportError:  # older pandera
 from src.config import params
 
 R = params()["ranges"]
-CLASSES = list(params()["levels"].keys())
+CLASSES = list(params()["categories"].keys())
+CATEGORIES = sorted(set(params()["categories"].values()))
 STOP_REASONS = ["inefficacy", "adverse_event", "remission", "patient_choice", "other"]
 CONDITIONS = ["psoriatic_arthritis", "obesity", "diabetes", "cardiovascular", "depression"]
 
@@ -46,7 +47,7 @@ treatments_schema = pa.DataFrameSchema(
         "episode_id": pa.Column(int),
         "drug": pa.Column(str),
         "drug_class": pa.Column(str, pa.Check.isin(CLASSES)),
-        "level": pa.Column(int, pa.Check.in_range(1, 4)),
+        "category": pa.Column(str, pa.Check.isin(CATEGORIES)),
         "start_date": pa.Column("datetime64[ns]"),
         "end_date": pa.Column("datetime64[ns]", nullable=True),
         "stop_reason": pa.Column(str, pa.Check.isin(STOP_REASONS), nullable=True),

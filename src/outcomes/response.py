@@ -1,5 +1,11 @@
 """
-Model 2 outcomes: response to a systemic / targeted treatment.
+Model 2 outcomes: response to systemic therapy (conventional systemic, targeted synthetic, biologic).
+
+Outcomes (each measures a different dimension):
+  - PASI90: primary clinical efficacy outcome
+  - PASI75: secondary efficacy outcome (less stringent threshold)
+  - DLQI improvement >= MCID: patient-reported outcome (quality of life), not an
+    alternative measure of skin clearance
 
 For each episode:
   - baseline visit = last visit in [T0 - lookback, T0]
@@ -7,8 +13,10 @@ For each episode:
     (window by drug from configs/treatment_windows.yaml, else class default)
   - PASI75 / PASI90: relative PASI reduction >= 75% / 90%
   - DLQI improvement >= MCID (only if baseline DLQI >= MCID)
-If the treatment was stopped for inefficacy before the window, the episode counts
-as a failure (0). If stopped for another reason before the window -> missing outcome.
+Treatment stopped BEFORE the window (params: model2.premature_discontinuation):
+  - 'inefficacy_as_failure' (primary): stopped for lack of efficacy -> non-responder (0);
+    stopped for another reason -> missing outcome.
+  - 'exclude_all' (sensitivity): every premature discontinuation -> missing outcome.
 """
 import numpy as np
 import pandas as pd
@@ -39,11 +47,16 @@ def _followup_visit(v_pat, target, tol_days, tie_break="earlier"):
     return best.iloc[0] if tie_break == "earlier" else best.iloc[-1]
 
 
-def compute_response(tables: dict, cohort: pd.DataFrame, source: str | None = None) -> pd.DataFrame:
+def compute_response(tables: dict, cohort: pd.DataFrame, source: str | None = None,
+                     premature_discontinuation: str | None = None,
+                     dlqi_mcid: float | None = None) -> pd.DataFrame:
     P = params()["model2"]
     source = source or P["window_source"]
+    rule = premature_discontinuation or P["premature_discontinuation"]
+    if rule not in ("inefficacy_as_failure", "exclude_all"):
+        raise ValueError(f"Unknown premature_discontinuation rule: {rule}")
     tol_days = P["window_tolerance_weeks"] * 7
-    mcid = P["dlqi_mcid"]
+    mcid = P["dlqi_mcid"] if dlqi_mcid is None else dlqi_mcid
     visits = tables["visits"].sort_values("visit_date")
     by_pat = dict(tuple(visits.groupby("patient_id")))
     rows = []
@@ -62,7 +75,9 @@ def compute_response(tables: dict, cohort: pd.DataFrame, source: str | None = No
             row.update(pasi_base=base.pasi, dlqi_base=base.dlqi)
 
         if stopped_early:
-            if ep.stop_reason == "inefficacy" and P["stop_for_inefficacy_is_failure"]:
+            if rule == "exclude_all":
+                row["status"] = "stopped_early_excluded"
+            elif ep.stop_reason == "inefficacy":
                 row["status"] = "failure_stopped_inefficacy"
             else:
                 row["status"] = "stopped_other_reason"

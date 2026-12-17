@@ -2,8 +2,8 @@
 
 MSc thesis code. Machine-learning models to predict, from routine clinical data:
 
-- **Model 1: therapeutic escalation**: risk of moving from topical to systemic/biologic treatment (6 and 12 months).
-- **Model 2: treatment response**: PASI90 (primary), PASI75 and DLQI improvement at a class-specific window after starting a systemic/targeted treatment.
+- **Model 1: therapeutic escalation**: in patients with a topical-treatment episode and no ongoing systemic therapy, risk of initiating systemic therapy (conventional systemic, targeted synthetic or biologic) within 6 and 12 months. Sensitivity analyses: phototherapy counted as escalation; systemic-naive patients only.
+- **Model 2: treatment response**: after initiating systemic therapy, PASI90 (primary efficacy outcome), PASI75 (secondary efficacy outcome) and DLQI improvement ≥ 4 points (patient-reported outcome) at a drug-specific window. Sensitivity analyses: NICE windows; exclusion of all premature discontinuations; DLQI threshold of 5.
 
 Validation is leakage-free: predictors use only information up to the reference date (T0), preprocessing is fitted inside each fold, and cross-validation is grouped by patient.
 
@@ -52,6 +52,10 @@ tests/                     # leakage, CV grouping, outcome definitions
 reports/                   # figures and tables for the thesis
 ```
 
+## Treatment categories
+
+`topical`, `phototherapy`, `conventional_systemic`, `targeted_synthetic`, `biologic` (mapping from drug class in `configs/params.yaml`). Biologics are systemic therapies: "systemic therapy" = conventional systemic + targeted synthetic + biologic.
+
 ## Common data format
 
 Every data source is converted by its loader into four tables:
@@ -60,7 +64,7 @@ Every data source is converted by its loader into four tables:
 |---|---|---|
 | patients | patient | patient_id, sex, birth_year, onset_age, family_history, bmi |
 | visits | visit | patient_id, visit_date, pasi, bsa, dlqi, difficult_sites |
-| treatments | treatment episode | patient_id, episode_id, drug, drug_class, level (1–4), start_date, end_date, stop_reason |
+| treatments | treatment episode | patient_id, episode_id, drug, drug_class, category, start_date, end_date, stop_reason |
 | comorbidities | diagnosis | patient_id, condition, diagnosis_date |
 
 Adding a new source = writing a new loader in `src/data/loaders/` that returns these tables.

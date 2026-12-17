@@ -38,12 +38,14 @@ def build_features(tables: dict, cohort: pd.DataFrame, lookback_days: int) -> pd
 
         # Treatment history: episodes STARTED BEFORE T0
         prev = t[(t.patient_id == pid) & (t.start_date < t0)]
-        r["n_prev_systemic"] = int((prev.level == 3).sum())
-        r["n_prev_biologic"] = int((prev.level == 4).sum())
+        # (includes treatments known only from history: previous exposure is kept as a predictor)
+        r["n_prev_conventional_or_targeted"] = int(prev.category.isin(["conventional_systemic", "targeted_synthetic"]).sum())
+        r["n_prev_biologic"] = int((prev.category == "biologic").sum())
         r["prev_failure_inefficacy"] = float(((prev.stop_reason == "inefficacy") & (prev.end_date <= t0)).any())
 
         if hasattr(c, "drug_class"):
             r["drug_class"] = c.drug_class
+            r["category"] = c.category
         rows.append(r)
     return pd.DataFrame(rows)
 

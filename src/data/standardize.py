@@ -32,7 +32,6 @@ def standardize(tables: dict) -> dict:
             df["birth_year"] = df["birth_year"].astype(int)
         if name == "treatments":
             df["episode_id"] = df["episode_id"].astype(int)
-            df["level"] = df["level"].astype(int)
             df["stop_reason"] = df["stop_reason"].astype(object).where(df["stop_reason"].notna(), None)
             if "is_history" in df:
                 df["is_history"] = df["is_history"].fillna(False).astype(bool)

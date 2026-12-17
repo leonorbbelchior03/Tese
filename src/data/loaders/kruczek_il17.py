@@ -90,11 +90,11 @@ def load(cfg: dict | None = None) -> dict:
                 visits.append({"patient_id": pid, "visit_date": REF + pd.Timedelta(weeks=week),
                                "pasi": pasi, "bsa": bsa, "dlqi": dlqi, "difficult_sites": pd.NA})
             treatments.append({"patient_id": pid, "episode_id": 2, "drug": r.drug, "drug_class": CLASS,
-                               "level": params()["levels"][CLASS], "start_date": REF,
+                               "category": params()["categories"][CLASS], "start_date": REF,
                                "end_date": pd.NaT, "stop_reason": None, "is_history": False})
             if _num(pd.Series([r[C["prior_biologic"]]])).iloc[0] == 1:
                 treatments.append({"patient_id": pid, "episode_id": 1, "drug": "previous_biologic",
-                                   "drug_class": "biologic_unspecified", "level": 4,
+                                   "drug_class": "biologic_unspecified", "category": "biologic",
                                    "start_date": REF - pd.Timedelta(days=365),
                                    "end_date": REF - pd.Timedelta(days=1), "stop_reason": "other",
                                    "is_history": True})

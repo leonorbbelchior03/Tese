@@ -6,7 +6,8 @@ from src.data.standardize import standardize
 from src.outcomes.response import compute_response, window_weeks
 
 
-def _case(pasi_fu, fu_week, end_week=None, reason=None, drug="secukinumab", cls="anti_il17"):
+def _case(pasi_fu, fu_week, end_week=None, reason=None, drug="secukinumab", cls="anti_il17",
+          rule="inefficacy_as_failure"):
     t0 = pd.Timestamp("2022-01-01")
     tables = standardize({
         "patients": pd.DataFrame([{"patient_id": "P1", "sex": "F", "birth_year": 1980,
@@ -16,12 +17,12 @@ def _case(pasi_fu, fu_week, end_week=None, reason=None, drug="secukinumab", cls=
             {"patient_id": "P1", "visit_date": t0 + pd.Timedelta(weeks=fu_week), "pasi": pasi_fu,
              "bsa": 2.0, "dlqi": 3.0, "difficult_sites": False}]),
         "treatments": pd.DataFrame([{"patient_id": "P1", "episode_id": 1, "drug": drug, "drug_class": cls,
-                                     "level": 4, "start_date": t0,
+                                     "category": "biologic", "start_date": t0,
                                      "end_date": t0 + pd.Timedelta(weeks=end_week) if end_week else pd.NaT,
                                      "stop_reason": reason}]),
         "comorbidities": pd.DataFrame(columns=["patient_id", "condition", "diagnosis_date"]),
     })
-    return compute_response(tables, model2_cohort(tables)).iloc[0]
+    return compute_response(tables, model2_cohort(tables), premature_discontinuation=rule).iloc[0]
 
 
 def test_window_from_config():
@@ -53,3 +54,8 @@ def test_stop_for_inefficacy_is_failure():
 def test_stop_for_adverse_event_is_missing():
     r = _case(pasi_fu=15.0, fu_week=6, end_week=6, reason="adverse_event")
     assert pd.isna(r.pasi75)
+
+
+def test_sensitivity_excludes_all_premature_discontinuations():
+    r = _case(pasi_fu=15.0, fu_week=6, end_week=6, reason="inefficacy", rule="exclude_all")
+    assert r.status == "stopped_early_excluded" and pd.isna(r.pasi90)
